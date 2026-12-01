@@ -1,0 +1,6 @@
+*.env
+.env
+*.log
+bin/
+/snippetbox
+*.exe
