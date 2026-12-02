@@ -1,10 +1,18 @@
 package main
 
 import (
-	"flag" // 新import
+	"database/sql" // 新 import
+	"flag"         // 新import
 	"log"
 	"net/http"
 	"os" // 新 import
+
+	// 导入我们刚刚创建的 models 包。你需要在前面加上你在第 02.01 章（项目设置与模块创建）中配置的模块路径，
+	// 使导入语句看起来像这样：“{your-module-path}/internal/models”。如果你不记得使用了哪个模块路径，
+	// 可以在 go.mod 文件的顶部找到它。
+	"snippetbox.alexedwards.net/internal/models"
+
+	_ "github.com/go-sql-driver/mysql" // 新 import
 )
 
 // 定义一个应用结构体，用于存放整个 Web 应用的依赖项。
@@ -13,46 +21,46 @@ import (
 type application struct {
 	errorLog *log.Logger
 	infoLog  *log.Logger
+	snippets *models.SnippetModel
 }
 
 func main() {
 
 	addr := flag.String("addr", ":4000", "HTTP network address")
-
-	// 重要的是，我们使用 flag.Parse() 函数来解析命令行标志。
-	// 它会读取命令行标志的值，并将其赋给 addr 变量。
-	// 您需要在使用 addr 变量之前调用此函数，
-	// 否则该变量将始终保留默认值“:4000”。如果在解析过程中遇到任何错误，
-	// 应用程序将会终止。
+	dsn := flag.String("dsn", "web:pass@/snippetbox?parseTime=true", "MySQL data source name")
 	flag.Parse()
-
-	//使用 log.New() 创建一个用于记录信息消息的 logger。
-	// 该函数接受 // 三个参数：日志写入的目标（os.Stdout）、
-	// 消息前缀字符串（INFO 后接制表符），
-	// 以及用于指定要包含哪些附加信息的标志位（本地日期和时间）。请注意，标志位之间使用按位或运算符 | 进行连接。
-
 	infoLog := log.New(os.Stdout, "INFO\t", log.Ldate|log.Ltime)
-
-	// 创建一个用于写入错误信息的日志记录器，方式相同，但将 stderr 用作
-	// 目标，并使用 log.Lshortfile 标志以包含相关的文件名和行号
 	errorLog := log.New(os.Stderr, "ERROR\t", log.Ldate|log.Ltime|log.Lshortfile)
+	db, err := openDB(*dsn)
+	if err != nil {
+		errorLog.Fatal(err)
+	}
+	defer db.Close()
 
-	// 初始化我们应用程序结构体的新实例，其中包含依赖项。
+	// 初始化一个 models.SnippetModel 实例，并将其添加到应用程序的依赖项中。
 	app := &application{
 		errorLog: errorLog,
 		infoLog:  infoLog,
+		snippets: &models.SnippetModel{DB: db},
 	}
-
 	srv := &http.Server{
 		Addr:     *addr,
-		ErrorLog: errorLog,     // 将自定义错误记录器传递给服务器
-		Handler:  app.routes(), //调用新的 app.routes() 方法，以获取包含我们路由的 servemux。
-
+		ErrorLog: errorLog,
+		Handler:  app.routes(),
 	}
-
-	//请使用这两个新记录器来编写消息，而不是使用标准记录器。
 	infoLog.Printf("Starting server on %s", *addr)
-
-	err := srv.ListenAndServe()
+	err = srv.ListenAndServe()
 	errorLog.Fatal(err)
+}
+
+// openDB() 函数封装了 sql.Open()，并为给定的 DSN 返回一个 sql.DB 连接池。
+func openDB(dsn string) (*sql.DB, error) {
+	db, err := sql.Open("mysql", dsn)
+	if err != nil {
+		return nil, err
+	}
+	if err = db.Ping(); err != nil {
+		return nil, err
+	}
+	return db, nil
 }
