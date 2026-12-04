@@ -2,7 +2,7 @@ package models
 
 import (
 	"database/sql"
-	"errors" //新 import
+	"errors"
 	"time"
 )
 
@@ -47,11 +47,17 @@ func (m *SnippetModel) Insert(title string, content string, expires int) (int, e
 
 // 这将根据其 ID 返回特定的代码片段。
 func (m *SnippetModel) Get(id int) (*Snippet, error) {
+
+	stmt := `SELECT id, title, content, created, expires FROM snippets
+	WHERE expires > UTC_TIMESTAMP() AND id = ?`
+
+	row := m.DB.QueryRow(stmt, id)
+
 	s := &Snippet{}
 
-	err := m.DB.QueryRow("SELECT ...", id).Scan(&s.ID, &s.Title, &s.Content, &s.Created, &s.Expires)
-
+	err := row.Scan(&s.ID, &s.Title, &s.Content, &s.Created, &s.Expires)
 	if err != nil {
+
 		if errors.Is(err, sql.ErrNoRows) {
 			return nil, ErrNoRecord
 		} else {
@@ -60,6 +66,7 @@ func (m *SnippetModel) Get(id int) (*Snippet, error) {
 	}
 
 	return s, nil
+
 }
 
 // 这将返回最近创建的 10 个代码片段。
