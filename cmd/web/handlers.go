@@ -70,23 +70,24 @@ func (app *application) snippetView(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	//初始化一个切片，其中包含 view.tmpl 文件的路径，
-	// 以及我们之前创建的基布局和导航部分。
 	files := []string{
 		"./ui/html/base.tmpl",
 		"./ui/html/partials/nav.tmpl",
 		"./ui/html/pages/view.tmpl",
 	}
 
-	// 解析模板文件...
 	ts, err := template.ParseFiles(files...)
 	if err != nil {
 		app.serverError(w, err)
 		return
 	}
-	//然后执行它们。请注意，我们将代码片段
-	// data（一个 models.Snippet 结构体）作为最后一个参数传入
-	err = ts.ExecuteTemplate(w, "base", snippet)
+
+	// 创建一个包含代码片段数据的 templateData 结构体实例。
+	data := &templateData{
+		Snippet: snippet,
+	}
+	// 执行模板时，请传入 templateData 结构体。
+	err = ts.ExecuteTemplate(w, "base", data)
 	if err != nil {
 		app.serverError(w, err)
 	}
