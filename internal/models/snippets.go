@@ -2,6 +2,7 @@ package models
 
 import (
 	"database/sql"
+	"errors" //新 import
 	"time"
 )
 
@@ -46,10 +47,69 @@ func (m *SnippetModel) Insert(title string, content string, expires int) (int, e
 
 // 这将根据其 ID 返回特定的代码片段。
 func (m *SnippetModel) Get(id int) (*Snippet, error) {
-	return nil, nil
+	s := &Snippet{}
+
+	err := m.DB.QueryRow("SELECT ...", id).Scan(&s.ID, &s.Title, &s.Content, &s.Created, &s.Expires)
+
+	if err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return nil, ErrNoRecord
+		} else {
+			return nil, err
+		}
+	}
+
+	return s, nil
 }
 
 // 这将返回最近创建的 10 个代码片段。
 func (m *SnippetModel) Latest() ([]*Snippet, error) {
-	return nil, nil
+	// 编写我们要执行的 SQL 语句。
+	stmt := `SELECT id, title, content, created, expires FROM snippets
+	WHERE expires > UTC_TIMESTAMP() ORDER BY id DESC LIMIT 10`
+
+	// 使用连接池上的 Query() 方法来执行我们的 SQL 语句。
+	// 这将返回一个 sql.Rows 结果集，其中包含我们查询的结果。
+	rows, err := m.DB.Query(stmt)
+	if err != nil {
+		return nil, err
+	}
+
+	// 我们将 defer rows.Close() 放在最后，以确保 sql.Rows
+	// 结果集在 Latest() 方法返回之前始终被正确关闭。
+	// 这条 defer 语句应当放在你检查 Query() 方法是否出错之后。
+	// 否则，如果 Query() 返回错误，尝试关闭一个 nil 结果集时就会引发 panic。
+	defer rows.Close()
+
+	// 初始化一个空切片，用于存放 Snippet 结构体。
+	snippets := []*Snippet{}
+
+	//使用 rows.Next 遍历结果集中的各行。这会将第一行（以及随后每一行）准备好，
+	// 以便通过rows.Scan() 方法进行处理。如果已完成对所有行的遍历，
+	// 结果集将自动关闭并释放底层的数据库连接。
+	for rows.Next() {
+		// 创建一个指向新分配的、已清零的 Snippet 结构体的指针。
+		s := &Snippet{}
+
+		// 使用 rows.Scan() 将该行中各字段的值复制到我们创建的新 Snippet 对象中。
+		// 同样，row.Scan() 的参数必须是指向目标位置的指针，
+		// 且参数个数必须与语句返回的列数完全一致。
+		err = rows.Scan(&s.ID, &s.Title, &s.Content, &s.Created, &s.Expires)
+		if err != nil {
+			return nil, err
+		}
+		// 将其追加到代码片段切片中。
+		snippets = append(snippets, s)
+
+	}
+
+	// 当 rows.Next() 循环执行完毕后，我们调用 rows.Err()
+	// 来获取迭代过程中遇到的任何错误。
+	// 务必调用此方法——不要假定整个结果集都已成功遍历。
+	if err = rows.Err(); err != nil {
+		return nil, err
+	}
+
+	// 如果一切正常，则返回 Snippets 切片。
+	return snippets, nil
 }
