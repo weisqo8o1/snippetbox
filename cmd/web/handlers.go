@@ -12,7 +12,6 @@ import (
 )
 
 func (app *application) home(w http.ResponseWriter, r *http.Request) {
-
 	if r.URL.Path != "/" {
 		app.notFound(w)
 		return
@@ -22,34 +21,24 @@ func (app *application) home(w http.ResponseWriter, r *http.Request) {
 		app.serverError(w, err)
 		return
 	}
-	for _, snippet := range snippets {
-		fmt.Fprintf(w, "%+v\n", snippet)
-	}
-
 	files := []string{
 		"./ui/html/base.tmpl",
 		"./ui/html/partials/nav.tmpl",
 		"./ui/html/pages/home.tmpl",
 	}
-	// 使用 template.ParseFiles() 函数将模板文件读取到一个
-	// 模板集中。如果发生错误，我们会记录详细的错误信息，并使用
-	// http.Error() 函数向用户发送一条通用的 500 内部服务器错误响应。
 	ts, err := template.ParseFiles(files...)
 	if err != nil {
-		// 由于 home 处理函数现在是 application 的一个方法，
-		// 它可以访问 application 的字段，包括错误日志记录器。
-		// 我们将把日志消息写入此处，而不是标准日志记录器。
-		app.serverError(w, err) // 使用 serverError() 辅助函数。
+		app.serverError(w, err)
 		return
 	}
-
-	// 然后我们在模板集上调用 Execute() 方法，将模板内容写入响应体。
-	// Execute() 的最后一个参数代表我们要传入的任何动态数据，
-	// 目前我们暂且将其设为nil。
-	err = ts.ExecuteTemplate(w, "base", nil)
+	// 创建一个 templateData 结构体的实例，其中包含片段的切片。
+	data := &templateData{
+		Snippets: snippets,
+	}
+	// 在执行模板时传入 templateData 结构体。
+	err = ts.ExecuteTemplate(w, "base", data)
 	if err != nil {
-		// 此外，请在此处更新代码，以使用应用程序结构体中的错误记录器。
-		app.serverError(w, err) // 使用 serverError() 辅助函数。
+		app.serverError(w, err)
 	}
 }
 
