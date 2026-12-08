@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"fmt"
 	"net/http"
 	"runtime/debug"
@@ -26,23 +27,27 @@ func (app *application) notFound(w http.ResponseWriter) {
 }
 
 func (app *application) render(w http.ResponseWriter, status int, page string, data *templateData) {
-	//根据页面名称（如 'home.tmpl'）从缓存中获取相应的模板集。
-	// 如果缓存中不存在具有所提供名称的条目，则创建一个新的错误，
-	// 并调用我们之前定义的 serverError() 辅助方法后返回。
-
 	ts, ok := app.templateCache[page]
 	if !ok {
 		err := fmt.Errorf("the template %s does not exist", page)
 		app.serverError(w, err)
 		return
 	}
+	// 初始化一个新的缓冲区。
+	buf := new(bytes.Buffer)
 
-	// 输出提供的 HTTP 状态码（'200 OK'、'400 Bad Request' 等）
-	w.WriteHeader(status)
-
-	// 执行模板集并写入响应体。同样，如果出现任何错误，我们将调用 serverError() 辅助函数
-	err := ts.ExecuteTemplate(w, "base", data)
+	// 将模板写入缓冲区，而不是直接写入http.ResponseWriter。
+	// 如果发生错误，调用我们的 serverError() 辅助函数 ，然后返回。
+	err := ts.ExecuteTemplate(buf, "base", data)
 	if err != nil {
 		app.serverError(w, err)
+		return
 	}
+
+	//如果模板已成功写入缓冲区且未出现任何错误，我们就可以放心地将 HTTP 状态码写入 http.ResponseWriter。
+	w.WriteHeader(status)
+
+	// 将缓冲区的内容写入 http.ResponseWriter。注意：此处是另一个我们将
+	// http.ResponseWriter 传递给一个接受 io.Writer 参数的函数的场景。
+	buf.WriteTo(w)
 }
