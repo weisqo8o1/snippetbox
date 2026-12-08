@@ -1,53 +1,62 @@
 package main
 
 import (
-	"database/sql" // 新 import
-	"flag"         // 新import
+	"database/sql"
+	"flag"
+	"html/template" // New import
+
+	_ "github.com/go-sql-driver/mysql"
+
 	"log"
 	"net/http"
-	"os" // 新 import
+	"os"
 
-	// 导入我们刚刚创建的 models 包。你需要在前面加上你在第 02.01 章（项目设置与模块创建）中配置的模块路径，
-	// 使导入语句看起来像这样：“{your-module-path}/internal/models”。如果你不记得使用了哪个模块路径，
-	// 可以在 go.mod 文件的顶部找到它。
 	"snippetbox.alexedwards.net/internal/models"
-
-	_ "github.com/go-sql-driver/mysql" // 新 import
 )
 
-// 定义一个应用结构体，用于存放整个 Web 应用的依赖项。
-// 目前我们仅包含两个自定义日志记录器的字段，
-// 但随着开发的推进，我们还会向其中添加更多内容。
+// 在应用结构体中添加一个 templateCache 字段。
 type application struct {
-	errorLog *log.Logger
-	infoLog  *log.Logger
-	snippets *models.SnippetModel
+	errorLog      *log.Logger
+	infoLog       *log.Logger
+	snippets      *models.SnippetModel
+	templateCache map[string]*template.Template
 }
 
 func main() {
-
 	addr := flag.String("addr", ":4000", "HTTP network address")
 	dsn := flag.String("dsn", "web:pass@/snippetbox?parseTime=true", "MySQL data source name")
+
 	flag.Parse()
+
 	infoLog := log.New(os.Stdout, "INFO\t", log.Ldate|log.Ltime)
 	errorLog := log.New(os.Stderr, "ERROR\t", log.Ldate|log.Ltime|log.Lshortfile)
 	db, err := openDB(*dsn)
+
 	if err != nil {
 		errorLog.Fatal(err)
 	}
+
 	defer db.Close()
 
-	// 初始化一个 models.SnippetModel 实例，并将其添加到应用程序的依赖项中。
-	app := &application{
-		errorLog: errorLog,
-		infoLog:  infoLog,
-		snippets: &models.SnippetModel{DB: db},
+	// 初始化新的模板缓存……
+	templateCache, err := newTemplateCache()
+	if err != nil {
+		errorLog.Fatal(err)
 	}
+	// 并将其添加到应用程序依赖项中。
+	app := &application{
+		errorLog:      errorLog,
+		infoLog:       infoLog,
+		snippets:      &models.SnippetModel{DB: db},
+		templateCache: templateCache,
+	}
+
 	srv := &http.Server{
 		Addr:     *addr,
 		ErrorLog: errorLog,
 		Handler:  app.routes(),
 	}
+
 	infoLog.Printf("Starting server on %s", *addr)
 	err = srv.ListenAndServe()
 	errorLog.Fatal(err)

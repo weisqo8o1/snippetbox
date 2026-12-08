@@ -24,3 +24,25 @@ func (app *application) clientError(w http.ResponseWriter, status int) {
 func (app *application) notFound(w http.ResponseWriter) {
 	app.clientError(w, http.StatusNotFound)
 }
+
+func (app *application) render(w http.ResponseWriter, status int, page string, data *templateData) {
+	//根据页面名称（如 'home.tmpl'）从缓存中获取相应的模板集。
+	// 如果缓存中不存在具有所提供名称的条目，则创建一个新的错误，
+	// 并调用我们之前定义的 serverError() 辅助方法后返回。
+
+	ts, ok := app.templateCache[page]
+	if !ok {
+		err := fmt.Errorf("the template %s does not exist", page)
+		app.serverError(w, err)
+		return
+	}
+
+	// 输出提供的 HTTP 状态码（'200 OK'、'400 Bad Request' 等）
+	w.WriteHeader(status)
+
+	// 执行模板集并写入响应体。同样，如果出现任何错误，我们将调用 serverError() 辅助函数
+	err := ts.ExecuteTemplate(w, "base", data)
+	if err != nil {
+		app.serverError(w, err)
+	}
+}
