@@ -11,7 +11,8 @@
         {{range .Snippets}}
         <tr>
             <td><a href='/snippet/view?id={{.ID}}'>{{.Title}}</a></td>
-            <td>{{.Created}}</td>
+            <!-- 在此处使用新的模板功能 -->
+            <td>{{humanDate .Created}}</td>
             <td>#{{.ID}}</td>
         </tr>
         {{end}}

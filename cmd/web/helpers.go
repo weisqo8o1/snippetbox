@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"net/http"
 	"runtime/debug"
+
+	"time" // 新引入
 )
 
 // serverError 辅助函数会将错误信息和堆栈跟踪写入 errorLog，
@@ -50,4 +52,12 @@ func (app *application) render(w http.ResponseWriter, status int, page string, d
 	// 将缓冲区的内容写入 http.ResponseWriter。注意：此处是另一个我们将
 	// http.ResponseWriter 传递给一个接受 io.Writer 参数的函数的场景。
 	buf.WriteTo(w)
+}
+
+// 创建一个 newTemplateData() 辅助函数，它返回一个指向 templateData结构体的指针，
+// 并用当前年份对其进行初始化。请注意，目前我们尚未在此处使用*http.Request 参数，
+func (app *application) newTemplateData(r *http.Request) *templateData {
+	return &templateData{
+		CurrentYear: time.Now().Year(),
+	}
 }
