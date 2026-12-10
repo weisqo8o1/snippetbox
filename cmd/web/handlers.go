@@ -15,15 +15,14 @@ func (app *application) home(w http.ResponseWriter, r *http.Request) {
 		app.notFound(w)
 		return
 	}
+	panic("oops! something went wrong") // Deliberate panic
+
 	snippets, err := app.snippets.Latest()
 	if err != nil {
 		app.serverError(w, err)
 		return
 	}
 
-	// 调用 newTemplateData() 辅助函数，获取一个包含“默认”数据（目前仅为当前年份）
-	// 的 templateData 结构体，并将 snippets 切片添加到其中。
-	// 使用新的渲染助手。
 	data := app.newTemplateData(r)
 	data.Snippets = snippets
 	app.render(w, http.StatusOK, "home.tmpl", data)
