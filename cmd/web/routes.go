@@ -1,24 +1,30 @@
 package main
 
 import (
+	"github.com/julienschmidt/httprouter" // New import
+
 	"net/http"
 
-	"github.com/justinas/alice" // 新 import
+	"github.com/justinas/alice"
 )
 
 func (app *application) routes() http.Handler {
-	mux := http.NewServeMux()
+	// 初始化路由器。
+	router := httprouter.New()
 
+	// 更新静态文件路由的模式。
 	fileServer := http.FileServer(http.Dir("./ui/static/"))
-	mux.Handle("/static/", http.StripPrefix("/static", fileServer))
+	router.Handler(http.MethodGet, "/static/*filepath", http.StripPrefix("/static", fileServer))
 
-	mux.HandleFunc("/", app.home)
-	mux.HandleFunc("/snippet/view", app.snippetView)
-	mux.HandleFunc("/snippet/create", app.snippetCreate)
+	// 然后使用适当的方法、模式和处理程序来创建路由。
+	router.HandlerFunc(http.MethodGet, "/", app.home)
+	router.HandlerFunc(http.MethodGet, "/snippet/view/:id", app.snippetView)
+	router.HandlerFunc(http.MethodGet, "/snippet/create", app.snippetCreate)
+	router.HandlerFunc(http.MethodPost, "/snippet/create", app.snippetCreatePost)
 
-	// 创建一个包含我们“标准”中间件的中间件链该链将用于处理应用程序接收到的每一个请求。
+	// 像往常一样创建中间件链。
 	standard := alice.New(app.recoverPanic, app.logRequest, secureHeaders)
 
-	// 返回 “标准” 中间件链，后接 servemux。
-	return standard.Then(mux)
+	//用中间件包装路由器，并像往常一样返回它。
+	return standard.Then(router)
 }
