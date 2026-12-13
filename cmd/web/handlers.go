@@ -58,20 +58,36 @@ func (app *application) snippetView(w http.ResponseWriter, r *http.Request) {
 	app.render(w, http.StatusOK, "view.tmpl", data)
 }
 
-// 将此处理程序重命名为 snippetCreatePost。
 func (app *application) snippetCreatePost(w http.ResponseWriter, r *http.Request) {
-	// 现在检查请求方法是否为 POST 已经是多余的，可以删除，因为 httprouter 会自动完成这项工作。
+	// 首先，我们调用 r.ParseForm()，它会把 POST 请求体中的所有数据添加到 r.PostForm 映射中。
+	// 这对于 PUT 和 PATCH 请求也同样有效。如果出现任何错误，
+	// 我们会使用 app.ClientError() 辅助函数向用户发送一个 400 Bad Request（错误请求）响应。
+	err := r.ParseForm()
+	if err != nil {
+		app.clientError(w, http.StatusBadRequest)
+		return
+	}
 
-	title := "O snail"
-	content := "O snail\nClimb Mount Fuji,\nBut slowly, slowly!\n\n– Kobayashi Issa"
-	expires := 7
+	// 使用 r.PostForm.Get() 方法从 r.PostForm 映射中获取标题和内容
+	title := r.PostForm.Get("title")
+	content := r.PostForm.Get("content")
+
+	// r.PostForm.Get() 方法总是将表单数据作为字符串（*string*）返回。
+	// 然而，我们期望 expires 的值是一个数字，并且希望在 Go 代码中将其表示为整数（integer）。
+	// 因此，我们需要使用 strconv.Atoi() 手动将表单数据转换为整数，
+	// 如果转换失败，我们会发送一个 400 Bad Request 响应。
+	expires, err := strconv.Atoi(r.PostForm.Get("expires"))
+	if err != nil {
+		app.clientError(w, http.StatusBadRequest)
+		return
+	}
+
 	id, err := app.snippets.Insert(title, content, expires)
 	if err != nil {
 		app.serverError(w, err)
 		return
 	}
 
-	// 将重定向路径更新为使用新的简洁 URL 格式。
 	http.Redirect(w, r, fmt.Sprintf("/snippet/view/%d", id), http.StatusSeeOther)
 }
 
