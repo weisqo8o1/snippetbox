@@ -58,11 +58,6 @@ func (app *application) snippetView(w http.ResponseWriter, r *http.Request) {
 	app.render(w, http.StatusOK, "view.tmpl", data)
 }
 
-// 添加新片段创建 handlers,目前它返回的是一个占位响应。我们稍后会更新，以显示一个 HTML 表单。
-func (app *application) snippetCreate(w http.ResponseWriter, r *http.Request) {
-	w.Write([]byte("Display the form for creating a new snippet..."))
-}
-
 // 将此处理程序重命名为 snippetCreatePost。
 func (app *application) snippetCreatePost(w http.ResponseWriter, r *http.Request) {
 	// 现在检查请求方法是否为 POST 已经是多余的，可以删除，因为 httprouter 会自动完成这项工作。
@@ -78,4 +73,10 @@ func (app *application) snippetCreatePost(w http.ResponseWriter, r *http.Request
 
 	// 将重定向路径更新为使用新的简洁 URL 格式。
 	http.Redirect(w, r, fmt.Sprintf("/snippet/view/%d", id), http.StatusSeeOther)
+}
+
+func (app *application) snippetCreate(w http.ResponseWriter, r *http.Request) {
+	data := app.newTemplateData(r)
+
+	app.render(w, http.StatusOK, "create.tmpl", data)
 }
