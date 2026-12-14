@@ -6,7 +6,10 @@ import (
 	"net/http"
 	"strconv"
 
-	"github.com/julienschmidt/httprouter" // New import
+	"strings"      // New import
+	"unicode/utf8" // New import
+
+	"github.com/julienschmidt/httprouter"
 
 	"snippetbox.alexedwards.net/internal/models"
 )
@@ -59,26 +62,45 @@ func (app *application) snippetView(w http.ResponseWriter, r *http.Request) {
 }
 
 func (app *application) snippetCreatePost(w http.ResponseWriter, r *http.Request) {
-	// 首先，我们调用 r.ParseForm()，它会把 POST 请求体中的所有数据添加到 r.PostForm 映射中。
-	// 这对于 PUT 和 PATCH 请求也同样有效。如果出现任何错误，
-	// 我们会使用 app.ClientError() 辅助函数向用户发送一个 400 Bad Request（错误请求）响应。
 	err := r.ParseForm()
 	if err != nil {
 		app.clientError(w, http.StatusBadRequest)
 		return
 	}
 
-	// 使用 r.PostForm.Get() 方法从 r.PostForm 映射中获取标题和内容
 	title := r.PostForm.Get("title")
 	content := r.PostForm.Get("content")
-
-	// r.PostForm.Get() 方法总是将表单数据作为字符串（*string*）返回。
-	// 然而，我们期望 expires 的值是一个数字，并且希望在 Go 代码中将其表示为整数（integer）。
-	// 因此，我们需要使用 strconv.Atoi() 手动将表单数据转换为整数，
-	// 如果转换失败，我们会发送一个 400 Bad Request 响应。
 	expires, err := strconv.Atoi(r.PostForm.Get("expires"))
+
 	if err != nil {
 		app.clientError(w, http.StatusBadRequest)
+		return
+	}
+
+	// 初始化一个映射，用于存放表单字段的验证错误。
+	fieldErrors := make(map[string]string)
+
+	// 检查标题值是否非空且长度不超过 100 个字符。
+	// 如果任一检查未通过，则使用字段名作为键，将消息添加到 errors 映射中。
+	if strings.TrimSpace(title) == "" {
+		fieldErrors["title"] = "This field cannot be blank"
+	} else if utf8.RuneCountInString(title) > 100 {
+		fieldErrors["title"] = "This field cannot be more than 100 characters long"
+	}
+
+	// 检查 Content 值是否非空。
+	if strings.TrimSpace(content) == "" {
+		fieldErrors["content"] = "This field cannot be blank"
+	}
+
+	// 检查 expires 值是否与允许的值之一（1、7 或 365）匹配
+	if expires != 1 && expires != 7 && expires != 365 {
+		fieldErrors["expires"] = "This field must equal 1, 7 or 365"
+	}
+
+	// 如果存在任何错误，将其以纯文本 HTTP 响应的形式输出，并从处理程序中返回。
+	if len(fieldErrors) > 0 {
+		fmt.Fprint(w, fieldErrors)
 		return
 	}
 
