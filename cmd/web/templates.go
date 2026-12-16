@@ -9,12 +9,13 @@ import (
 	"snippetbox.alexedwards.net/internal/models"
 )
 
-// 在 templateData 结构体中包含一个 CurrentYear 字段，用于存储当前年份。
+// Add a Form field with the type "any".
 type templateData struct {
 	CurrentYear int
+	Snippet     *models.Snippet
 
-	Snippet  *models.Snippet
 	Snippets []*models.Snippet
+	Form     any
 }
 
 // 编写一个名为 humanDate 的函数，该函数返回一个格式良好的字符串，表示 time.Time 对象。
