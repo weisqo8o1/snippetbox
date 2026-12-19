@@ -129,5 +129,11 @@ func (app *application) snippetCreatePost(w http.ResponseWriter, r *http.Request
 func (app *application) snippetCreate(w http.ResponseWriter, r *http.Request) {
 	data := app.newTemplateData(r)
 
+	// 初始化一个新的createSnippetForm实例并将其传递给模板。请注意，
+	// 这也是为表单设置任何默认值或“初始值”值的好机会——这里我们将代码段过期的初始值设置为365天。
+	data.Form = snippetCreateForm{
+		Expires: 365,
+	}
+
 	app.render(w, http.StatusOK, "create.tmpl", data)
 }
