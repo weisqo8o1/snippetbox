@@ -3,9 +3,11 @@ package main
 import (
 	"database/sql"
 	"flag"
+	"fmt"
 	"html/template" // New import
 
 	_ "github.com/go-sql-driver/mysql"
+	"github.com/joho/godotenv"
 
 	"log"
 	"net/http"
@@ -23,13 +25,26 @@ type application struct {
 }
 
 func main() {
+	// 加载项目根目录下的 .env 文件（如果存在）。文件不存在时静默忽略，
+	// 生产环境直接通过真实环境变量注入即可。
+	_ = godotenv.Load()
+
 	addr := flag.String("addr", ":4000", "HTTP network address")
-	dsn := flag.String("dsn", "web:pass@/snippetbox?parseTime=true", "MySQL data source name")
+	dsn := flag.String("dsn", "", "MySQL data source name (defaults to using SNIPPETBOX_DB_PASSWORD)")
 
 	flag.Parse()
 
 	infoLog := log.New(os.Stdout, "INFO\t", log.Ldate|log.Ltime)
 	errorLog := log.New(os.Stderr, "ERROR\t", log.Ldate|log.Ltime|log.Lshortfile)
+
+	if *dsn == "" {
+		password := os.Getenv("SNIPPETBOX_DB_PASSWORD")
+		if password == "" {
+			errorLog.Fatal("SNIPPETBOX_DB_PASSWORD environment variable must be set when -dsn is not provided")
+		}
+		*dsn = fmt.Sprintf("web:%s@/snippetbox?parseTime=true", password)
+	}
+
 	db, err := openDB(*dsn)
 
 	if err != nil {
