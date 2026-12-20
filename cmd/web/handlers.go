@@ -71,26 +71,14 @@ func (app *application) snippetView(w http.ResponseWriter, r *http.Request) {
 }
 
 func (app *application) snippetCreatePost(w http.ResponseWriter, r *http.Request) {
-	err := r.ParseForm()
-	if err != nil {
-		app.clientError(w, http.StatusBadRequest)
-		return
-	}
-
-	// 声明一个 snippetCreateForm 结构体的新空实例。
 	var form snippetCreateForm
 
-	// 调用表单解码器的 Decode() 方法，传入当前请求以及指向我们
-	// snippetCreateForm 结构体的*指针*。这实际上会用 HTML 表单中的
-	// 相关值填充我们的结构体。如果出现问题，我们向客户端返回
-	// 400 Bad Request 响应。
-	err = app.formDecoder.Decode(&form, r.PostForm)
+	err := app.decodePostForm(r, &form)
 	if err != nil {
 		app.clientError(w, http.StatusBadRequest)
 		return
 	}
 
-	// 然后像往常一样验证和使用数据...
 	form.CheckField(validator.NotBlank(form.Title), "title", "This field cannot be blank")
 	form.CheckField(validator.MaxChars(form.Title, 100), "title", "This field cannot be more than 100 characters long")
 	form.CheckField(validator.NotBlank(form.Content), "content", "This field cannot be blank")
