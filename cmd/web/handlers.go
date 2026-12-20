@@ -6,22 +6,20 @@ import (
 	"net/http"
 	"strconv"
 
-	"strings"      // New import
-	"unicode/utf8" // New import
-
 	"github.com/julienschmidt/httprouter"
+	"snippetbox.alexedwards.net/internal/validator" // 新增导入
 
 	"snippetbox.alexedwards.net/internal/models"
 )
 
-// 定义一个 snippetCreateForm 结构体，用来表示表单字段的表单数据和验证错误。
-// 请注意，所有的结构体字段都被特意设置为导出状态（即首字母大写）。
-// 这是因为在渲染模板时，结构体字段必须导出，才能被 html/template 包读取。
+// 移除显式的 FieldErrors 结构体字段，改为嵌入 Validator
+// 类型。嵌入意味着我们的 snippetCreateForm “继承”了
+// Validator 类型的所有字段和方法（包括 FieldErrors 字段）。
 type snippetCreateForm struct {
-	Title       string
-	Content     string
-	Expires     int
-	FieldErrors map[string]string
+	Title   string
+	Content string
+	Expires int
+	validator.Validator
 }
 
 func (app *application) home(w http.ResponseWriter, r *http.Request) {
@@ -78,54 +76,48 @@ func (app *application) snippetCreatePost(w http.ResponseWriter, r *http.Request
 		return
 	}
 
-	// 像往常一样从表单中获取 expires 值。
 	expires, err := strconv.Atoi(r.PostForm.Get("expires"))
 	if err != nil {
 		app.clientError(w, http.StatusBadRequest)
 		return
 	}
 
-	// 创建一个 snippetCreateForm 结构体的实例，
-	// 其中包含来自表单的值，并为任何验证错误准备一个空映射。
 	form := snippetCreateForm{
-		Title:       r.PostForm.Get("title"),
-		Content:     r.PostForm.Get("content"),
-		Expires:     expires,
-		FieldErrors: map[string]string{},
+		Title:   r.PostForm.Get("title"),
+		Content: r.PostForm.Get("content"),
+		Expires: expires,
+		// 从这里移除 FieldErrors 的赋值。
 	}
 
-	//更新验证检查，使其作用于 snippetCreateForm 实例。
-	if strings.TrimSpace(form.Title) == "" {
-		form.FieldErrors["title"] = "This field cannot be blank"
-	} else if utf8.RuneCountInString(form.Title) > 100 {
-		form.FieldErrors["title"] = "This field cannot be more than 100 characters long"
-	}
-	if strings.TrimSpace(form.Content) == "" {
-		form.FieldErrors["content"] = "This field cannot be blank"
-	}
-	if form.Expires != 1 && form.Expires != 7 && form.Expires != 365 {
-		form.FieldErrors["expires"] = "This field must equal 1, 7 or 365"
-	}
+	// 因为 Validator 类型被嵌入到了 snippetCreateForm 结构体中，
+	// 我们可以直接在其上调用 CheckField() 来执行验证检查。
+	// 如果检查结果不为 true，CheckField() 会将提供的键和错误消息添加到
+	// FieldErrors 映射中。例如，在
+	// 这里的第一行，我们“检查 form.Title 字段不为空”。在
+	// 第二行，我们“检查 form.Title 字段的最大字符
+	// 长度为 100”，以此类推。
+	form.CheckField(validator.NotBlank(form.Title), "title", "This field cannot be blank")
+	form.CheckField(validator.MaxChars(form.Title, 100), "title", "This field cannot be more than 100 characters long")
+	form.CheckField(validator.NotBlank(form.Content), "content", "This field cannot be blank")
+	form.CheckField(validator.PermittedInt(form.Expires, 1, 7, 365), "expires", "This field must equal 1, 7 or 365")
 
-	// 如果存在任何验证错误，则重新显示 create.tmpl 模板，
-	// 将 snippetCreateForm 实例作为动态数据传递给 Form 字段。
-	// 请注意，在发送响应时我们使用 HTTP 状态码 422 Unprocessable Entity 来表明发生了验证错误。
-	if len(form.FieldErrors) > 0 {
+	// 使用 Valid() 方法查看是否有任何检查失败。如果有，
+	// 则像以前一样传入表单重新渲染模板。
+	if !form.Valid() {
 		data := app.newTemplateData(r)
 		data.Form = form
 		app.render(w, http.StatusUnprocessableEntity, "create.tmpl", data)
 		return
 	}
 
-	// 我们还需要更新这一行代码，以便将数据从 snippetCreateForm 实例传递给我们的 Insert() 方法。
 	id, err := app.snippets.Insert(form.Title, form.Content, form.Expires)
 	if err != nil {
 		app.serverError(w, err)
 		return
 	}
+
 	http.Redirect(w, r, fmt.Sprintf("/snippet/view/%d", id), http.StatusSeeOther)
 }
-
 func (app *application) snippetCreate(w http.ResponseWriter, r *http.Request) {
 	data := app.newTemplateData(r)
 
