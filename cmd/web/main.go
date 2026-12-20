@@ -4,7 +4,7 @@ import (
 	"database/sql"
 	"flag"
 	"fmt"
-	"html/template" // New import
+	"html/template"
 
 	_ "github.com/go-sql-driver/mysql"
 	"github.com/joho/godotenv"
@@ -13,15 +13,17 @@ import (
 	"net/http"
 	"os"
 
+	"github.com/go-playground/form/v4" // 新增导入
 	"snippetbox.alexedwards.net/internal/models"
 )
 
-// 在应用结构体中添加一个 templateCache 字段。
+// 添加一个 formDecoder 字段来保存指向 form.Decoder 实例的指针。
 type application struct {
 	errorLog      *log.Logger
 	infoLog       *log.Logger
 	snippets      *models.SnippetModel
 	templateCache map[string]*template.Template
+	formDecoder   *form.Decoder
 }
 
 func main() {
@@ -58,12 +60,17 @@ func main() {
 	if err != nil {
 		errorLog.Fatal(err)
 	}
-	// 并将其添加到应用程序依赖项中。
+
+	// 初始化一个解码器实例...
+	formDecoder := form.NewDecoder()
+
+	// 并将其添加到应用程序的依赖项中。
 	app := &application{
 		errorLog:      errorLog,
 		infoLog:       infoLog,
 		snippets:      &models.SnippetModel{DB: db},
 		templateCache: templateCache,
+		formDecoder:   formDecoder,
 	}
 
 	srv := &http.Server{

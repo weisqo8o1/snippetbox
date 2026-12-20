@@ -12,14 +12,15 @@ import (
 	"snippetbox.alexedwards.net/internal/models"
 )
 
-// 移除显式的 FieldErrors 结构体字段，改为嵌入 Validator
-// 类型。嵌入意味着我们的 snippetCreateForm “继承”了
-// Validator 类型的所有字段和方法（包括 FieldErrors 字段）。
+// 更新我们的 snippetCreateForm 结构体，包含结构体标签（struct tags），告诉
+// 解码器如何将 HTML 表单值映射到不同的结构体字段中。因此，举个例子，
+// 这里我们告诉解码器将名为 "title" 的 HTML 表单输入的值存储到
+// Title 字段中。结构体标签 `form:"-"` 告诉解码器在解码期间完全忽略该字段。
 type snippetCreateForm struct {
-	Title   string
-	Content string
-	Expires int
-	validator.Validator
+	Title               string `form:"title"`
+	Content             string `form:"content"`
+	Expires             int    `form:"expires"`
+	validator.Validator `form:"-"`
 }
 
 func (app *application) home(w http.ResponseWriter, r *http.Request) {
@@ -76,33 +77,25 @@ func (app *application) snippetCreatePost(w http.ResponseWriter, r *http.Request
 		return
 	}
 
-	expires, err := strconv.Atoi(r.PostForm.Get("expires"))
+	// 声明一个 snippetCreateForm 结构体的新空实例。
+	var form snippetCreateForm
+
+	// 调用表单解码器的 Decode() 方法，传入当前请求以及指向我们
+	// snippetCreateForm 结构体的*指针*。这实际上会用 HTML 表单中的
+	// 相关值填充我们的结构体。如果出现问题，我们向客户端返回
+	// 400 Bad Request 响应。
+	err = app.formDecoder.Decode(&form, r.PostForm)
 	if err != nil {
 		app.clientError(w, http.StatusBadRequest)
 		return
 	}
 
-	form := snippetCreateForm{
-		Title:   r.PostForm.Get("title"),
-		Content: r.PostForm.Get("content"),
-		Expires: expires,
-		// 从这里移除 FieldErrors 的赋值。
-	}
-
-	// 因为 Validator 类型被嵌入到了 snippetCreateForm 结构体中，
-	// 我们可以直接在其上调用 CheckField() 来执行验证检查。
-	// 如果检查结果不为 true，CheckField() 会将提供的键和错误消息添加到
-	// FieldErrors 映射中。例如，在
-	// 这里的第一行，我们“检查 form.Title 字段不为空”。在
-	// 第二行，我们“检查 form.Title 字段的最大字符
-	// 长度为 100”，以此类推。
+	// 然后像往常一样验证和使用数据...
 	form.CheckField(validator.NotBlank(form.Title), "title", "This field cannot be blank")
 	form.CheckField(validator.MaxChars(form.Title, 100), "title", "This field cannot be more than 100 characters long")
 	form.CheckField(validator.NotBlank(form.Content), "content", "This field cannot be blank")
 	form.CheckField(validator.PermittedInt(form.Expires, 1, 7, 365), "expires", "This field must equal 1, 7 or 365")
 
-	// 使用 Valid() 方法查看是否有任何检查失败。如果有，
-	// 则像以前一样传入表单重新渲染模板。
 	if !form.Valid() {
 		data := app.newTemplateData(r)
 		data.Form = form
@@ -118,6 +111,7 @@ func (app *application) snippetCreatePost(w http.ResponseWriter, r *http.Request
 
 	http.Redirect(w, r, fmt.Sprintf("/snippet/view/%d", id), http.StatusSeeOther)
 }
+
 func (app *application) snippetCreate(w http.ResponseWriter, r *http.Request) {
 	data := app.newTemplateData(r)
 

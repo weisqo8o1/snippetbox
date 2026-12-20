@@ -2,11 +2,14 @@ package main
 
 import (
 	"bytes"
+	"errors"
 	"fmt"
 	"net/http"
 	"runtime/debug"
 
-	"time" // 新引入
+	"github.com/go-playground/form/v4" // 新增导入
+
+	"time"
 )
 
 // serverError 辅助函数会将错误信息和堆栈跟踪写入 errorLog，
@@ -60,4 +63,34 @@ func (app *application) newTemplateData(r *http.Request) *templateData {
 	return &templateData{
 		CurrentYear: time.Now().Year(),
 	}
+}
+
+// 创建一个新的 decodePostForm() 辅助方法。这里的第二个参数 dst，
+// 是我们想要将表单数据解码到的目标目的地。
+func (app *application) decodePostForm(r *http.Request, dst any) error {
+	// 像我们在 createSnippetPost 处理函数中那样，在请求上调用 ParseForm()。
+	err := r.ParseForm()
+	if err != nil {
+		return err
+	}
+
+	// 在我们的解码器实例上调用 Decode()，将目标目的地作为
+	// 第一个参数传入。
+	err = app.formDecoder.Decode(dst, r.PostForm)
+	if err != nil {
+		// 如果我们尝试使用无效的目标目的地，Decode() 方法
+		// 将返回一个类型为 *form.InvalidDecoderError 的错误。我们使用
+		// errors.As() 来检查这一点，并触发 panic，而不是返回
+		// 该错误。
+		var invalidDecoderError *form.InvalidDecoderError
+
+		if errors.As(err, &invalidDecoderError) {
+			panic(err)
+		}
+
+		// 对于所有其他错误，我们正常返回它们。
+		return err
+	}
+
+	return nil
 }
