@@ -13,17 +13,23 @@ import (
 	"net/http"
 	"os"
 
-	"github.com/go-playground/form/v4" // 新增导入
+	"github.com/go-playground/form/v4"
 	"snippetbox.alexedwards.net/internal/models"
+
+	"time" // 新增导入
+
+	"github.com/alexedwards/scs/mysqlstore" // 新增导入
+	"github.com/alexedwards/scs/v2"         // 新增导入
 )
 
-// 添加一个 formDecoder 字段来保存指向 form.Decoder 实例的指针。
+// 向 application 结构体添加一个新的 sessionManager 字段。
 type application struct {
-	errorLog      *log.Logger
-	infoLog       *log.Logger
-	snippets      *models.SnippetModel
-	templateCache map[string]*template.Template
-	formDecoder   *form.Decoder
+	errorLog       *log.Logger
+	infoLog        *log.Logger
+	snippets       *models.SnippetModel
+	templateCache  map[string]*template.Template
+	formDecoder    *form.Decoder
+	sessionManager *scs.SessionManager
 }
 
 func main() {
@@ -64,13 +70,21 @@ func main() {
 	// 初始化一个解码器实例...
 	formDecoder := form.NewDecoder()
 
-	// 并将其添加到应用程序的依赖项中。
+	// 使用 scs.New() 函数初始化一个新的会话管理器。然后我们
+	// 配置它使用我们的 MySQL 数据库作为会话存储，并设置
+	// 12 小时的生命周期（以便会话在首次创建 12 小时后自动过期）。
+	sessionManager := scs.New()
+	sessionManager.Store = mysqlstore.New(db)
+	sessionManager.Lifetime = 12 * time.Hour
+
+	// 并将会话管理器添加到我们的应用程序依赖项中。
 	app := &application{
-		errorLog:      errorLog,
-		infoLog:       infoLog,
-		snippets:      &models.SnippetModel{DB: db},
-		templateCache: templateCache,
-		formDecoder:   formDecoder,
+		errorLog:       errorLog,
+		infoLog:        infoLog,
+		snippets:       &models.SnippetModel{DB: db},
+		templateCache:  templateCache,
+		formDecoder:    formDecoder,
+		sessionManager: sessionManager,
 	}
 
 	srv := &http.Server{
