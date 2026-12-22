@@ -20,6 +20,8 @@ import (
 
 	"github.com/alexedwards/scs/mysqlstore" // 新增导入
 	"github.com/alexedwards/scs/v2"         // 新增导入
+
+	"crypto/tls" // 新增导入
 )
 
 // 向 application 结构体添加一个新的 sessionManager 字段。
@@ -77,6 +79,11 @@ func main() {
 	sessionManager.Store = mysqlstore.New(db)
 	sessionManager.Lifetime = 12 * time.Hour
 
+	// 确保在我们的会话 cookie 上设置了 Secure 属性。
+	// 设置此项意味着只有当用户使用 HTTPS 连接时，浏览器才会发送
+	// 该 cookie（不会通过不安全的 HTTP 连接发送）。
+	sessionManager.Cookie.Secure = true
+
 	// 并将会话管理器添加到我们的应用程序依赖项中。
 	app := &application{
 		errorLog:       errorLog,
@@ -87,14 +94,27 @@ func main() {
 		sessionManager: sessionManager,
 	}
 
+	// 初始化一个 tls.Config 结构体，用于保存我们希望服务器使用的
+	// 非默认 TLS 设置。在本例中，我们唯一要更改的是曲线偏好
+	// （curve preferences）值，以便仅使用具有汇编实现的椭圆曲线。
+	tlsConfig := &tls.Config{
+		CurvePreferences: []tls.CurveID{tls.X25519, tls.CurveP256},
+	}
+
+	// 将服务器的 TLSConfig 字段设置为我们刚刚创建的 tlsConfig 变量。
 	srv := &http.Server{
-		Addr:     *addr,
-		ErrorLog: errorLog,
-		Handler:  app.routes(),
+		Addr:      *addr,
+		ErrorLog:  errorLog,
+		Handler:   app.routes(),
+		TLSConfig: tlsConfig,
 	}
 
 	infoLog.Printf("Starting server on %s", *addr)
-	err = srv.ListenAndServe()
+
+	// 使用 ListenAndServeTLS() 方法启动 HTTPS 服务器。我们
+	// 将 TLS 证书和相应私钥的路径作为
+	// 两个参数传入。
+	err = srv.ListenAndServeTLS("./tls/cert.pem", "./tls/key.pem")
 	errorLog.Fatal(err)
 
 }
