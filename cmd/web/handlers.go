@@ -58,17 +58,8 @@ func (app *application) snippetView(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// 使用 PopString() 方法检索 "flash" 键的值。
-	// PopString() 还会从会话数据中删除该键和值，因此
-	// 它就像一次性获取。如果会话数据中没有匹配的键，
-	// 这将返回空字符串。
-	flash := app.sessionManager.PopString(r.Context(), "flash")
-
 	data := app.newTemplateData(r)
 	data.Snippet = snippet
-
-	// 将闪存消息传递给模板。
-	data.Flash = flash
 
 	app.render(w, http.StatusOK, "view.tmpl", data)
 }

@@ -62,6 +62,8 @@ func (app *application) render(w http.ResponseWriter, status int, page string, d
 func (app *application) newTemplateData(r *http.Request) *templateData {
 	return &templateData{
 		CurrentYear: time.Now().Year(),
+		// 如果存在闪存消息，将其添加到模板数据中。
+		Flash: app.sessionManager.PopString(r.Context(), "flash"),
 	}
 }
 
