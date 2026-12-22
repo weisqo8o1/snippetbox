@@ -96,6 +96,7 @@ func main() {
 	infoLog.Printf("Starting server on %s", *addr)
 	err = srv.ListenAndServe()
 	errorLog.Fatal(err)
+
 }
 
 // openDB() 函数封装了 sql.Open()，并为给定的 DSN 返回一个 sql.DB 连接池。

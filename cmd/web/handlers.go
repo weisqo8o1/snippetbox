@@ -39,15 +39,9 @@ func (app *application) home(w http.ResponseWriter, r *http.Request) {
 	app.render(w, http.StatusOK, "home.tmpl", data)
 }
 func (app *application) snippetView(w http.ResponseWriter, r *http.Request) {
-	//当 httprouter 解析请求时，任何命名参数的值都会存储在请求上下文中。
-	// 我们将在本书后面详细讨论请求上下文，但目前只需知道，
-	// 您可以使用 ParamsFromContext() 函数来获取一个包含这些参数名称和值的切片，如下所示：
 
 	params := httprouter.ParamsFromContext(r.Context())
 
-	//当 httprouter 解析请求时，任何命名参数的值都会存储在请求上下文中。
-	// 我们将在本书后面详细讨论请求上下文，但目前只需知道，
-	// 您可以使用 ParamsFromContext() 函数来获取一个包含这些参数名称和值的切片，如下所示：
 	id, err := strconv.Atoi(params.ByName("id"))
 	if err != nil || id < 1 {
 		app.notFound(w)
@@ -64,8 +58,17 @@ func (app *application) snippetView(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// 使用 PopString() 方法检索 "flash" 键的值。
+	// PopString() 还会从会话数据中删除该键和值，因此
+	// 它就像一次性获取。如果会话数据中没有匹配的键，
+	// 这将返回空字符串。
+	flash := app.sessionManager.PopString(r.Context(), "flash")
+
 	data := app.newTemplateData(r)
 	data.Snippet = snippet
+
+	// 将闪存消息传递给模板。
+	data.Flash = flash
 
 	app.render(w, http.StatusOK, "view.tmpl", data)
 }
@@ -96,6 +99,10 @@ func (app *application) snippetCreatePost(w http.ResponseWriter, r *http.Request
 		app.serverError(w, err)
 		return
 	}
+
+	// 使用 Put() 方法将一个字符串值（"Snippet successfully created!"）
+	// 和对应的键（"flash"）添加到会话数据中。
+	app.sessionManager.Put(r.Context(), "flash", "Snippet successfully created!")
 
 	http.Redirect(w, r, fmt.Sprintf("/snippet/view/%d", id), http.StatusSeeOther)
 }

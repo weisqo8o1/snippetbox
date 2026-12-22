@@ -1,7 +1,6 @@
 {{define "base"}}
 <!doctype html>
 <html lang='en'>
-
     <head>
         <meta charset='utf-8'>
         <title>{{template "title" .}} - Snippetbox</title>
@@ -9,21 +8,22 @@
         <link rel='shortcut icon' href='/static/img/favicon.ico' type='image/x-icon'>
         <link rel='stylesheet' href='https://fonts.googleapis.com/css?family=Ubuntu+Mono:400,700'>
     </head>
-
     <body>
         <header>
             <h1><a href='/'>Snippetbox</a></h1>
         </header>
         {{template "nav" .}}
         <main>
+            <!-- 如果存在闪存消息则显示它 -->
+            {{with .Flash}}
+                <div class='flash'>{{.}}</div>
+            {{end}}
             {{template "main" .}}
         </main>
         <footer>
-            <!-- 更新页脚，使其包含当前年份 -->
             Powered by <a href='https://golang.org/'>Go</a> in {{.CurrentYear}}
         </footer>
         <script src="/static/js/main.js" type="text/javascript"></script>
     </body>
-
 </html>
 {{end}}
