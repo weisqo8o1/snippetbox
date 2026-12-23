@@ -248,5 +248,22 @@ func (app *application) userLoginPost(w http.ResponseWriter, r *http.Request) {
 }
 
 func (app *application) userLogoutPost(w http.ResponseWriter, r *http.Request) {
-	fmt.Fprintln(w, "Logout the user...")
+	// 在当前会话上使用 RenewToken() 方法再次更改会话
+	// ID。
+	err := app.sessionManager.RenewToken(r.Context())
+	if err != nil {
+		app.serverError(w, err)
+		return
+	}
+
+	// 从会话数据中移除 authenticatedUserID，以便用户处于
+	// “已登出”状态。
+	app.sessionManager.Remove(r.Context(), "authenticatedUserID")
+
+	// 向会话添加一条闪存消息，向用户确认他们已经
+	// 成功登出。
+	app.sessionManager.Put(r.Context(), "flash", "You've been logged out successfully!")
+
+	// 将用户重定向到应用程序主页。
+	http.Redirect(w, r, "/", http.StatusSeeOther)
 }
