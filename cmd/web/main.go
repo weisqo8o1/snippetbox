@@ -24,7 +24,7 @@ import (
 	"crypto/tls" // 新增导入
 )
 
-// 向 application 结构体添加一个新的 sessionManager 字段。
+// 向 application 结构体添加一个新的 users 字段。
 type application struct {
 	errorLog       *log.Logger
 	infoLog        *log.Logger
@@ -32,6 +32,8 @@ type application struct {
 	templateCache  map[string]*template.Template
 	formDecoder    *form.Decoder
 	sessionManager *scs.SessionManager
+
+	users *models.UserModel
 }
 
 func main() {
@@ -84,11 +86,13 @@ func main() {
 	// 该 cookie（不会通过不安全的 HTTP 连接发送）。
 	sessionManager.Cookie.Secure = true
 
-	// 并将会话管理器添加到我们的应用程序依赖项中。
+	// 初始化一个 models.UserModel 实例并将其添加到
+	// 应用程序依赖项中。
 	app := &application{
 		errorLog:       errorLog,
 		infoLog:        infoLog,
 		snippets:       &models.SnippetModel{DB: db},
+		users:          &models.UserModel{DB: db},
 		templateCache:  templateCache,
 		formDecoder:    formDecoder,
 		sessionManager: sessionManager,
