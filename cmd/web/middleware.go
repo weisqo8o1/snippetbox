@@ -44,3 +44,23 @@ func (app *application) recoverPanic(next http.Handler) http.Handler {
 		next.ServeHTTP(w, r)
 	})
 }
+
+func (app *application) requireAuthentication(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		// 如果用户未通过身份验证，将他们重定向到登录页面并
+		// 从中间件链返回，以便链中后续的处理函数
+		// 不会被执行。
+		if !app.isAuthenticated(r) {
+			http.Redirect(w, r, "/user/login", http.StatusSeeOther)
+			return
+		}
+
+		// 否则设置 "Cache-Control: no-store" 标头，以便需要身份验证的
+		// 页面不会存储在用户的浏览器缓存中（或
+		// 其他中介缓存中）。
+		w.Header().Add("Cache-Control", "no-store")
+
+		// 并调用链中的下一个处理函数。
+		next.ServeHTTP(w, r)
+	})
+}

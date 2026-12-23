@@ -64,6 +64,8 @@ func (app *application) newTemplateData(r *http.Request) *templateData {
 		CurrentYear: time.Now().Year(),
 		// 如果存在闪存消息，将其添加到模板数据中。
 		Flash: app.sessionManager.PopString(r.Context(), "flash"),
+		// 将认证状态添加到模板数据中。
+		IsAuthenticated: app.isAuthenticated(r),
 	}
 }
 
@@ -95,4 +97,10 @@ func (app *application) decodePostForm(r *http.Request, dst any) error {
 	}
 
 	return nil
+}
+
+// 如果当前请求来自已认证用户则返回 true，否则
+// 返回 false。
+func (app *application) isAuthenticated(r *http.Request) bool {
+	return app.sessionManager.Exists(r.Context(), "authenticatedUserID")
 }
