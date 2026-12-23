@@ -3,6 +3,12 @@ package models
 import (
 	"database/sql"
 	"time"
+
+	"errors"  // 新增导入
+	"strings" // 新增导入
+
+	"github.com/go-sql-driver/mysql" // 新增导入
+	"golang.org/x/crypto/bcrypt"     // 新增导入
 )
 
 // 定义一个新的 User 类型。注意字段名称和类型是如何与
@@ -20,8 +26,35 @@ type UserModel struct {
 	DB *sql.DB
 }
 
-// 我们将使用 Insert 方法向 "users" 表添加一条新记录。
 func (m *UserModel) Insert(name, email, password string) error {
+	// 为明文密码创建 bcrypt 哈希。
+	hashedPassword, err := bcrypt.GenerateFromPassword([]byte(password), 12)
+	if err != nil {
+		return err
+	}
+
+	stmt := `INSERT INTO users (name, email, hashed_password, created)
+	VALUES(?, ?, ?, UTC_TIMESTAMP())`
+
+	// 使用 Exec() 方法将用户详细信息和哈希密码
+	// 插入到 users 表中。
+	_, err = m.DB.Exec(stmt, name, email, string(hashedPassword))
+	if err != nil {
+		// 如果这返回一个错误，我们使用 errors.As() 函数来检查
+		// 该错误是否具有 *mysql.MySQLError 类型。如果是，
+		// 错误将被赋值给 mySQLError 变量。然后我们可以检查
+		// 该错误是否与我们的 users_uc_email 键有关，
+		// 通过检查错误代码是否等于 1062 以及错误
+		// 消息字符串的内容。如果是，我们返回 ErrDuplicateEmail 错误。
+		var mySQLError *mysql.MySQLError
+		if errors.As(err, &mySQLError) {
+			if mySQLError.Number == 1062 && strings.Contains(mySQLError.Message, "users_uc_email") {
+				return ErrDuplicateEmail
+			}
+		}
+		return err
+	}
+
 	return nil
 }
 

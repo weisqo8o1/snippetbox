@@ -1,6 +1,6 @@
 module snippetbox.alexedwards.net
 
-go 1.26
+go 1.26.0
 
 require github.com/go-sql-driver/mysql v1.11.0
 
@@ -10,6 +10,7 @@ require (
 	github.com/alexedwards/scs/mysqlstore v0.0.0-20261119174900-ed2e92329119 // indirect
 	github.com/alexedwards/scs/v2 v2.9.0 // indirect
 	github.com/go-playground/form/v4 v4.5.2 // indirect
+	golang.org/x/crypto v0.62.0 // indirect
 )
 
 require (

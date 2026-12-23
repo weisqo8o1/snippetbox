@@ -151,8 +151,29 @@ func (app *application) userSignupPost(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// 否则发送占位响应（目前）。
-	fmt.Fprintln(w, "Create a new user...")
+	// 尝试在数据库中创建一条新的用户记录。如果电子邮件
+	// 已存在，则向表单添加一条错误消息并重新显示它。
+	err = app.users.Insert(form.Name, form.Email, form.Password)
+	if err != nil {
+		if errors.Is(err, models.ErrDuplicateEmail) {
+			form.AddFieldError("email", "Email address is already in use")
+
+			data := app.newTemplateData(r)
+			data.Form = form
+			app.render(w, http.StatusUnprocessableEntity, "signup.tmpl", data)
+		} else {
+			app.serverError(w, err)
+		}
+
+		return
+	}
+
+	// 否则向会话添加一条确认闪存消息，确认
+	// 他们的注册成功了。
+	app.sessionManager.Put(r.Context(), "flash", "Your signup was successful. Please log in.")
+
+	// 并将用户重定向到登录页面。
+	http.Redirect(w, r, "/user/login", http.StatusSeeOther)
 }
 
 func (app *application) userLogin(w http.ResponseWriter, r *http.Request) {
