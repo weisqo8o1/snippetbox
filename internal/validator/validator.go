@@ -1,9 +1,17 @@
 package validator
 
 import (
+	"regexp" // 新增导入
 	"strings"
 	"unicode/utf8"
 )
+
+// 使用 regexp.MustCompile() 函数解析正则表达式模式，
+// 用于对电子邮件地址的格式进行合理性检查。这会返回一个指向
+// “已编译”的 regexp.Regexp 类型的指针，如果出错则会触发 panic。
+// 在启动时解析此模式一次并存储已编译的 *regexp.Regexp
+// 变量，比每次需要时重新解析模式具有更高的性能。
+var EmailRX = regexp.MustCompile("^[a-zA-Z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(?:\\.[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)*$")
 
 // 定义一个新的 Validator 类型，它包含一个用于表单字段的验证错误映射（map）。
 type Validator struct {
@@ -52,4 +60,14 @@ func PermittedInt(value int, permittedValues ...int) bool {
 		}
 	}
 	return false
+}
+
+// 如果值至少包含 n 个字符，MinChars() 返回 true。
+func MinChars(value string, n int) bool {
+	return utf8.RuneCountInString(value) >= n
+}
+
+// 如果值与提供的已编译正则表达式模式匹配，Matches() 返回 true。
+func Matches(value string, rx *regexp.Regexp) bool {
+	return rx.MatchString(value)
 }
