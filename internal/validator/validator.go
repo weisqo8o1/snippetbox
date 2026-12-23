@@ -13,14 +13,23 @@ import (
 // 变量，比每次需要时重新解析模式具有更高的性能。
 var EmailRX = regexp.MustCompile("^[a-zA-Z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(?:\\.[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)*$")
 
-// 定义一个新的 Validator 类型，它包含一个用于表单字段的验证错误映射（map）。
+// 向结构体添加一个新的 NonFieldErrors []string 字段，我们将用它
+// 来保存任何与特定表单字段无关的验证错误。
 type Validator struct {
-	FieldErrors map[string]string
+	NonFieldErrors []string
+	FieldErrors    map[string]string
 }
 
-// 如果 FieldErrors 映射不包含任何条目，Valid() 返回 true。
+// 更新 Valid() 方法，同时检查 NonFieldErrors 切片
+// 是否为空。
 func (v *Validator) Valid() bool {
-	return len(v.FieldErrors) == 0
+	return len(v.FieldErrors) == 0 && len(v.NonFieldErrors) == 0
+}
+
+// 创建一个 AddNonFieldError() 辅助函数，用于向新的
+// NonFieldErrors 切片添加错误消息。
+func (v *Validator) AddNonFieldError(message string) {
+	v.NonFieldErrors = append(v.NonFieldErrors, message)
 }
 
 // AddFieldError() 向 FieldErrors 映射添加一条错误消息（前提是给定的键还没有对应的条目）。

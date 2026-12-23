@@ -58,11 +58,36 @@ func (m *UserModel) Insert(name, email, password string) error {
 	return nil
 }
 
-// 我们将使用 Authenticate 方法验证是否存在具有所提供
-// 电子邮件地址和密码的用户。如果存在，这将返回
-// 相关的用户 ID。
 func (m *UserModel) Authenticate(email, password string) (int, error) {
-	return 0, nil
+	// 检索与给定电子邮件关联的 id 和哈希密码。如果
+	// 不存在匹配的电子邮件，我们返回 ErrInvalidCredentials 错误。
+	var id int
+	var hashedPassword []byte
+
+	stmt := "SELECT id, hashed_password FROM users WHERE email = ?"
+
+	err := m.DB.QueryRow(stmt, email).Scan(&id, &hashedPassword)
+	if err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return 0, ErrInvalidCredentials
+		} else {
+			return 0, err
+		}
+	}
+
+	// 检查哈希密码和提供的明文密码是否匹配。
+	// 如果不匹配，我们返回 ErrInvalidCredentials 错误。
+	err = bcrypt.CompareHashAndPassword(hashedPassword, []byte(password))
+	if err != nil {
+		if errors.Is(err, bcrypt.ErrMismatchedHashAndPassword) {
+			return 0, ErrInvalidCredentials
+		} else {
+			return 0, err
+		}
+	}
+
+	// 否则，密码是正确的。返回用户 ID。
+	return id, nil
 }
 
 // 我们将使用 Exists 方法检查是否存在具有特定 ID 的用户。

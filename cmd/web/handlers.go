@@ -31,6 +31,13 @@ type userSignupForm struct {
 	validator.Validator `form:"-"`
 }
 
+// 创建一个新的 userLoginForm 结构体。
+type userLoginForm struct {
+	Email               string `form:"email"`
+	Password            string `form:"password"`
+	validator.Validator `form:"-"`
+}
+
 func (app *application) home(w http.ResponseWriter, r *http.Request) {
 
 	// 由于 httprouter 会精确匹配 “/” 路径，
@@ -176,12 +183,70 @@ func (app *application) userSignupPost(w http.ResponseWriter, r *http.Request) {
 	http.Redirect(w, r, "/user/login", http.StatusSeeOther)
 }
 
+// 更新处理函数以便显示登录页面。
 func (app *application) userLogin(w http.ResponseWriter, r *http.Request) {
-	fmt.Fprintln(w, "Display a HTML form for logging in a user...")
+	data := app.newTemplateData(r)
+	data.Form = userLoginForm{}
+	app.render(w, http.StatusOK, "login.tmpl", data)
 }
+
 func (app *application) userLoginPost(w http.ResponseWriter, r *http.Request) {
-	fmt.Fprintln(w, "Authenticate and login the user...")
+	// 将表单数据解码到 userLoginForm 结构体中。
+	var form userLoginForm
+
+	err := app.decodePostForm(r, &form)
+	if err != nil {
+		app.clientError(w, http.StatusBadRequest)
+		return
+	}
+
+	// 对表单做一些验证检查。我们检查电子邮件和
+	// 密码都已提供，并检查电子邮件地址的格式
+	// 作为一项用户体验上的贴心处理（以防用户打错字）。
+	form.CheckField(validator.NotBlank(form.Email), "email", "This field cannot be blank")
+	form.CheckField(validator.Matches(form.Email, validator.EmailRX), "email", "This field must be a valid email address")
+	form.CheckField(validator.NotBlank(form.Password), "password", "This field cannot be blank")
+
+	if !form.Valid() {
+		data := app.newTemplateData(r)
+		data.Form = form
+		app.render(w, http.StatusUnprocessableEntity, "login.tmpl", data)
+		return
+	}
+
+	// 检查凭据是否有效。如果无效，添加一条通用的
+	// 非字段错误消息并重新显示登录页面。
+	id, err := app.users.Authenticate(form.Email, form.Password)
+	if err != nil {
+		if errors.Is(err, models.ErrInvalidCredentials) {
+			form.AddNonFieldError("Email or password is incorrect")
+
+			data := app.newTemplateData(r)
+			data.Form = form
+			app.render(w, http.StatusUnprocessableEntity, "login.tmpl", data)
+		} else {
+			app.serverError(w, err)
+		}
+		return
+	}
+
+	// 在当前会话上使用 RenewToken() 方法更改会话
+	// ID。当用户的认证状态或权限级别发生变化时（例如
+	// 登录和登出操作），生成一个新的会话 ID 是一个好习惯。
+	err = app.sessionManager.RenewToken(r.Context())
+	if err != nil {
+		app.serverError(w, err)
+		return
+	}
+
+	// 将当前用户的 ID 添加到会话中，以便他们现在处于
+	// “已登录”状态。
+	app.sessionManager.Put(r.Context(), "authenticatedUserID", id)
+
+	// 将用户重定向到创建代码片段页面。
+	http.Redirect(w, r, "/snippet/create", http.StatusSeeOther)
 }
+
 func (app *application) userLogoutPost(w http.ResponseWriter, r *http.Request) {
 	fmt.Fprintln(w, "Logout the user...")
 }
