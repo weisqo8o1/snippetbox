@@ -22,8 +22,8 @@ func (app *application) routes() http.Handler {
 	fileServer := http.FileServer(http.Dir("./ui/static/"))
 	router.Handler(http.MethodGet, "/static/*filepath", http.StripPrefix("/static", fileServer))
 
-	// 使用 "dynamic" 中间件链的未受保护应用程序路由。
-	dynamic := alice.New(app.sessionManager.LoadAndSave)
+	// 在所有 'dynamic' 路由上使用 nosurf 中间件。
+	dynamic := alice.New(app.sessionManager.LoadAndSave, noSurf)
 
 	router.Handler(http.MethodGet, "/", dynamic.ThenFunc(app.home))
 	router.Handler(http.MethodGet, "/snippet/view/:id", dynamic.ThenFunc(app.snippetView))
@@ -32,9 +32,8 @@ func (app *application) routes() http.Handler {
 	router.Handler(http.MethodGet, "/user/login", dynamic.ThenFunc(app.userLogin))
 	router.Handler(http.MethodPost, "/user/login", dynamic.ThenFunc(app.userLoginPost))
 
-	// 受保护（仅限已认证）的应用程序路由，使用包含
-	// requireAuthentication 中间件的新 "protected"
-	// 中间件链。
+	// 因为 'protected' 中间件链附加到了 'dynamic' 链上，
+	// 所以下面的三个路由也会使用 nosurf 中间件。
 	protected := dynamic.Append(app.requireAuthentication)
 
 	router.Handler(http.MethodGet, "/snippet/create", protected.ThenFunc(app.snippetCreate))

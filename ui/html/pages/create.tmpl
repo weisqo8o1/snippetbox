@@ -1,33 +1,29 @@
 {{define "title"}}Create a New Snippet{{end}}
+
 {{define "main"}}
 <form action='/snippet/create' method='POST'>
+    <!-- 包含 CSRF 令牌 -->
+    <input type='hidden' name='csrf_token' value='{{.CSRFToken}}'>
     <div>
         <label>Title:</label>
-        <!-- 使用 `with` 操作符渲染 .Form.FieldErrors.title 的值，前提是该值不为空。 -->
         {{with .Form.FieldErrors.title}}
             <label class='error'>{{.}}</label>
         {{end}}
-        <!-- 通过设置 `value` 属性来重新填充标题数据。 -->
         <input type='text' name='title' value='{{.Form.Title}}'>
     </div>
     <div>
         <label>Content:</label>
-        <!-- 同样，如果 .Form.FieldErrors.content 的值不为空，则显示该值。 -->
         {{with .Form.FieldErrors.content}}
             <label class='error'>{{.}}</label>
         {{end}}
-        <!-- Re-populate the content data as the inner HTML of the textarea. -->
         <textarea name='content'>{{.Form.Content}}</textarea>
     </div>
     <div>
         <label>Delete in:</label>
-        <!-- 如果 .Form.FieldErrors.expires 的值不为空，则显示该值。 -->
         {{with .Form.FieldErrors.expires}}
             <label class='error'>{{.}}</label>
         {{end}}
-        <!-- 在这里，我们使用 `if` 操作来检查重新填充的 expires 字段的值是否等于 365。如果是，则渲染 `checked` 属性，以便重新选中该单选按钮。 -->
         <input type='radio' name='expires' value='365' {{if (eq .Form.Expires 365)}}checked{{end}}> One Year
-        <!-- And we do the same for the other possible values too... -->
         <input type='radio' name='expires' value='7' {{if (eq .Form.Expires 7)}}checked{{end}}> One Week
         <input type='radio' name='expires' value='1' {{if (eq .Form.Expires 1)}}checked{{end}}> One Day
     </div>

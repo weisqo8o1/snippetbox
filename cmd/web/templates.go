@@ -19,6 +19,7 @@ type templateData struct {
 
 	Flash           string // 向 templateData 结构体添加一个 Flash 字段。
 	IsAuthenticated bool   // 向 templateData 结构体添加一个 IsAuthenticated 字段。
+	CSRFToken       string // 添加一个 CSRFToken 字段。
 }
 
 // 编写一个名为 humanDate 的函数，该函数返回一个格式良好的字符串，表示 time.Time 对象。

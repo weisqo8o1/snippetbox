@@ -3,6 +3,8 @@ package main
 import (
 	"fmt"
 	"net/http"
+
+	"github.com/justinas/nosurf" // 新增导入
 )
 
 func secureHeaders(next http.Handler) http.Handler {
@@ -63,4 +65,17 @@ func (app *application) requireAuthentication(next http.Handler) http.Handler {
 		// 并调用链中的下一个处理函数。
 		next.ServeHTTP(w, r)
 	})
+}
+
+// 创建一个 NoSurf 中间件函数，它使用设置了 Secure、Path 和 HttpOnly 属性的
+// 自定义 CSRF cookie。
+func noSurf(next http.Handler) http.Handler {
+	csrfHandler := nosurf.New(next)
+	csrfHandler.SetBaseCookie(http.Cookie{
+		HttpOnly: true,
+		Path:     "/",
+		Secure:   true,
+	})
+
+	return csrfHandler
 }

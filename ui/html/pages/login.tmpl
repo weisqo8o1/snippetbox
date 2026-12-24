@@ -2,7 +2,8 @@
 
 {{define "main"}}
 <form action='/user/login' method='POST' novalidate>
-    <!-- 注意这里我们遍历 NonFieldErrors 并在存在时显示它们 -->
+    <!-- 包含 CSRF 令牌 -->
+    <input type='hidden' name='csrf_token' value='{{.CSRFToken}}'>
     {{range .Form.NonFieldErrors}}
         <div class='error'>{{.}}</div>
     {{end}}

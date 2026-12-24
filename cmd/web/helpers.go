@@ -10,6 +10,8 @@ import (
 	"github.com/go-playground/form/v4" // 新增导入
 
 	"time"
+
+	"github.com/justinas/nosurf" // 新增导入
 )
 
 // serverError 辅助函数会将错误信息和堆栈跟踪写入 errorLog，
@@ -66,6 +68,7 @@ func (app *application) newTemplateData(r *http.Request) *templateData {
 		Flash: app.sessionManager.PopString(r.Context(), "flash"),
 		// 将认证状态添加到模板数据中。
 		IsAuthenticated: app.isAuthenticated(r),
+		CSRFToken:       nosurf.Token(r), // 添加 CSRF 令牌。
 	}
 }
 
