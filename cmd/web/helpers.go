@@ -102,8 +102,11 @@ func (app *application) decodePostForm(r *http.Request, dst any) error {
 	return nil
 }
 
-// 如果当前请求来自已认证用户则返回 true，否则
-// 返回 false。
 func (app *application) isAuthenticated(r *http.Request) bool {
-	return app.sessionManager.Exists(r.Context(), "authenticatedUserID")
+	isAuthenticated, ok := r.Context().Value(isAuthenticatedContextKey).(bool)
+	if !ok {
+		return false
+	}
+
+	return isAuthenticated
 }
