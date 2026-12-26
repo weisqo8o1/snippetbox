@@ -24,9 +24,14 @@ type templateData struct {
 	CSRFToken       string // 添加一个 CSRFToken 字段。
 }
 
-// 编写一个名为 humanDate 的函数，该函数返回一个格式良好的字符串，表示 time.Time 对象。
 func humanDate(t time.Time) string {
-	return t.Format("02 Jan 2006 at 15:04")
+	// 如果时间是零值，则返回空字符串。
+	if t.IsZero() {
+		return ""
+	}
+
+	// 在格式化之前将时间转换为 UTC。
+	return t.UTC().Format("02 Jan 2006 at 15:04")
 }
 
 // 初始化一个 template.FuncMap 对象，并将其存储在全局变量中。
