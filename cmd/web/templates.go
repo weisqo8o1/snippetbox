@@ -2,14 +2,16 @@ package main
 
 import (
 	"html/template"
+
+	"io/fs" // 新增导入
 	"path/filepath"
 
 	"time" // 新引入
 
 	"snippetbox.alexedwards.net/internal/models"
+	"snippetbox.alexedwards.net/ui" // 新增导入
 )
 
-// Add a Form field with the type "any".
 type templateData struct {
 	CurrentYear int
 	Snippet     *models.Snippet
@@ -35,8 +37,11 @@ var functions = template.FuncMap{
 
 func newTemplateCache() (map[string]*template.Template, error) {
 	cache := map[string]*template.Template{}
-	pages, err := filepath.Glob("./ui/html/pages/*.tmpl")
 
+	// 使用 fs.Glob() 获取 ui.Files 嵌入式文件系统中所有匹配
+	// 'html/pages/*.tmpl' 模式的文件路径切片。这本质上
+	// 就像以前一样，为我们提供了应用程序所有 'page' 模板的切片。
+	pages, err := fs.Glob(ui.Files, "html/pages/*.tmpl")
 	if err != nil {
 		return nil, err
 	}
@@ -44,23 +49,21 @@ func newTemplateCache() (map[string]*template.Template, error) {
 	for _, page := range pages {
 		name := filepath.Base(page)
 
-		// 必须在调用 ParseFiles() 方法之前，将 template.FuncMap 注册到模板集。
-		// 这意味着我们必须使用 template.New() 创建一个空的模板集，
-		// 使用 Funcs() 方法注册 template.FuncMap，然后像往常一样解析文件。
-		ts, err := template.New(name).Funcs(functions).ParseFiles("./ui/html/base.tmpl")
+		// 创建一个包含我们想要解析的模板的文件路径
+		// 模式的切片。
+		patterns := []string{
+			"html/base.tmpl",
+			"html/partials/*.tmpl",
+			page,
+		}
+
+		// 使用 ParseFS() 而不是 ParseFiles() 从
+		// ui.Files 嵌入式文件系统解析模板文件。
+		ts, err := template.New(name).Funcs(functions).ParseFS(ui.Files, patterns...)
 		if err != nil {
 			return nil, err
 		}
 
-		ts, err = ts.ParseGlob("./ui/html/partials/*.tmpl")
-		if err != nil {
-			return nil, err
-		}
-
-		ts, err = ts.ParseFiles(page)
-		if err != nil {
-			return nil, err
-		}
 		cache[name] = ts
 	}
 

@@ -5,6 +5,8 @@ import (
 	"github.com/justinas/alice"
 
 	"net/http"
+
+	"snippetbox.alexedwards.net/ui" // 新增导入
 )
 
 func (app *application) routes() http.Handler {
@@ -18,9 +20,18 @@ func (app *application) routes() http.Handler {
 		app.notFound(w)
 	})
 
-	// 保持静态文件路由不变。
-	fileServer := http.FileServer(http.Dir("./ui/static/"))
-	router.Handler(http.MethodGet, "/static/*filepath", http.StripPrefix("/static", fileServer))
+	// 获取 ui.Files 嵌入式文件系统并将其转换为 http.FS 类型，
+	// 以便它满足 http.FileSystem 接口。然后我们将其传递给
+	// http.FileServer() 函数以创建文件服务器处理函数。
+	fileServer := http.FileServer(http.FS(ui.Files))
+
+	// 我们的静态文件包含在 ui.Files 嵌入式文件系统的 "static"
+	// 文件夹中。因此，举个例子，我们的 CSS 样式表位于
+	// "static/css/main.css"。这意味着我们现在不再需要从
+	// 请求 URL 中剥离 / 前缀——任何以 /static/ 开头的
+	// 请求都可以直接传递给文件服务器，并且只要文件存在，
+	// 相应的静态文件就会被提供。
+	router.Handler(http.MethodGet, "/static/*filepath", fileServer)
 
 	// 将 authenticate() 中间件添加到链中。
 	dynamic := alice.New(app.sessionManager.LoadAndSave, noSurf, app.authenticate)

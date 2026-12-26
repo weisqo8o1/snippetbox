@@ -61,8 +61,9 @@ func MaxChars(value string, n int) bool {
 	return utf8.RuneCountInString(value) <= n
 }
 
-// 如果值在允许的整数列表中，PermittedInt() 返回 true。
-func PermittedInt(value int, permittedValues ...int) bool {
+// 将 PermittedInt() 替换为泛型的 PermittedValue() 函数。如果类型为 T 的值
+// 等于可变参数 permittedValues 中的某一个，则返回true。
+func PermittedValue[T comparable](value T, permittedValues ...T) bool {
 	for i := range permittedValues {
 		if value == permittedValues[i] {
 			return true
