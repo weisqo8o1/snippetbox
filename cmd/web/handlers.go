@@ -269,3 +269,7 @@ func (app *application) userLogoutPost(w http.ResponseWriter, r *http.Request) {
 	// 将用户重定向到应用程序主页。
 	http.Redirect(w, r, "/", http.StatusSeeOther)
 }
+
+func ping(w http.ResponseWriter, r *http.Request) {
+	w.Write([]byte("OK"))
+}
